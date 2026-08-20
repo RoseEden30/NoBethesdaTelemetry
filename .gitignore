@@ -1,0 +1,11 @@
+build/
+install/
+out/
+
+vcpkg_installed/
+.vs/
+.vscode/
+CMakeUserPresets.json
+
+*.user
+*.aps
