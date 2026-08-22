@@ -48,3 +48,7 @@ Needs CMake 3.21+ and vcpkg (`VCPKG_ROOT` set). Set `SKYRIM_FOLDER` or
     src/Settings.*          generic INI-reading base class
     src/PluginSettings.*    this plugin's settings
     package/                default ini shipped with the mod
+
+## License
+
+[GPL-3.0-or-later](LICENSE) WITH [Modding Exception AND GPL-3.0 Linking Exception (with Corresponding Source)](EXCEPTIONS.md).

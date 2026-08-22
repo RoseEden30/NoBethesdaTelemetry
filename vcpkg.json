@@ -1,9 +1,11 @@
 {
     "name": "no-bethesda-telemetry",
-    "version-string": "1.0.0",
+    "version-string": "1.1.0",
     "dependencies": [
-        "commonlibsse-ng",
         "detours",
-        "simpleini"
+        "simpleini",
+        "spdlog",
+        "directxtk",
+        "rapidcsv"
     ]
 }
