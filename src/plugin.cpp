@@ -1,8 +1,6 @@
 #include "Logging.h"
 #include "PluginSettings.h"
 
-#include <cctype>
-
 #pragma comment(lib, "winhttp.lib")
 
 namespace
@@ -15,8 +13,14 @@ namespace
     {
         std::string out;
         out.reserve(wide.size());
-        for (wchar_t c : wide) {
-            out.push_back(c <= 0x7F ? static_cast<char>(std::tolower(static_cast<int>(c))) : '?');
+        for (wchar_t wc : wide) {
+            if (wc >= L'A' && wc <= L'Z') {
+                out.push_back(static_cast<char>(wc - L'A' + L'a'));
+            } else if (wc <= 0x7F) {
+                out.push_back(static_cast<char>(wc));
+            } else {
+                out.push_back('?');
+            }
         }
         // "bethesda.net." (trailing dot) is a valid hostname too, strip it so it
         // doesn't slip past the comparison below
@@ -28,24 +32,42 @@ namespace
 
     // host matches domain if it's the domain itself or a subdomain of it
     // (api.bethesda.net matches bethesda.net). domain must already be lowercase.
-    bool MatchesDomain(std::string_view host, std::string_view domain)
+    bool MatchesDomain(std::wstring_view host, std::string_view domain)
     {
-        if (host == domain) {
+        if (!host.empty() && host.back() == L'.') {
+            host.remove_suffix(1);
+        }
+
+        if (host.size() < domain.size()) {
+            return false;
+        }
+
+        const size_t offset = host.size() - domain.size();
+        for (size_t i = 0; i < domain.size(); ++i) {
+            const wchar_t wc = host[offset + i];
+            const char c = (wc >= L'A' && wc <= L'Z')
+                ? static_cast<char>(wc - L'A' + L'a')
+                : (wc <= 0x7F ? static_cast<char>(wc) : '?');
+
+            if (c != domain[i]) {
+                return false;
+            }
+        }
+
+        if (host.size() == domain.size()) {
             return true;
         }
-        return host.size() > domain.size() + 1 && host.ends_with(domain) &&
-               host[host.size() - domain.size() - 1] == '.';
+
+        return host[offset - 1] == L'.';
     }
 
     bool IsBlockedHost(std::wstring_view serverName)
     {
-        const std::string host = ToAsciiLower(serverName);
-
-        if (MatchesDomain(host, "bethesda.net")) {
+        if (MatchesDomain(serverName, "bethesda.net")) {
             return true;
         }
         for (const auto& domain : PluginSettings::GetSingleton().ExtraDomains()) {
-            if (MatchesDomain(host, domain)) {
+            if (MatchesDomain(serverName, domain)) {
                 return true;
             }
         }
@@ -91,15 +113,39 @@ namespace
             return;
         }
 
-        DetourTransactionBegin();
-        DetourUpdateThread(GetCurrentThread());
-        DetourAttach(reinterpret_cast<PVOID*>(&Original_WinHttpConnect), reinterpret_cast<PVOID>(Hook_WinHttpConnect));
+        LONG status = DetourTransactionBegin();
+        if (status != NO_ERROR) {
+            logger::error("Couldn't begin Detours transaction: {}", status);
+            Original_WinHttpConnect = nullptr;
+            return;
+        }
 
-        if (DetourTransactionCommit() == NO_ERROR) {
+        status = DetourUpdateThread(GetCurrentThread());
+        if (status != NO_ERROR) {
+            DetourTransactionAbort();
+            logger::error("Couldn't update Detours thread: {}", status);
+            Original_WinHttpConnect = nullptr;
+            return;
+        }
+
+        status = DetourAttach(
+            reinterpret_cast<PVOID*>(&Original_WinHttpConnect),
+            reinterpret_cast<PVOID>(Hook_WinHttpConnect));
+
+        if (status != NO_ERROR) {
+            DetourTransactionAbort();
+            logger::error("Couldn't attach WinHttpConnect hook: {}", status);
+            Original_WinHttpConnect = nullptr;
+            return;
+        }
+
+        status = DetourTransactionCommit();
+
+        if (status == NO_ERROR) {
             logger::info("Hook installed, now blocking bethesda.net");
         } else {
             Original_WinHttpConnect = nullptr;
-            logger::error("Couldn't install the network hook");
+            logger::error("Couldn't install the network hook: {}", status);
         }
     }
 }
