@@ -35,11 +35,18 @@ keeps working.
 
 ## Building
 
+Needs Visual Studio 2022, CMake 3.21+ and vcpkg (`VCPKG_ROOT` set).
+
+CommonLibSSE-NG is a git submodule under `extern/`. Clone with
+`--recursive`, or run `git submodule update --init` after a plain clone.
+
+From an **x64 Native Tools Command Prompt for VS 2022**:
+
     cmake --preset release
     cmake --build build/release
 
-Needs CMake 3.21+ and vcpkg (`VCPKG_ROOT` set). Set `SKYRIM_FOLDER` or
-`SKYRIM_MODS_FOLDER` to have the DLL copied there after each build.
+Set `SKYRIM_FOLDER` or `SKYRIM_MODS_FOLDER` to have the DLL copied there
+after each build.
 
 ## Layout
 
